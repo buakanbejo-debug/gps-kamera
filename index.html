@@ -9,33 +9,33 @@
     body { background: #111; color: #fff; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
     .camera-box { position: relative; width: 100%; max-width: 480px; aspect-ratio: 3/4; background: #000; overflow: hidden; }
     video { width: 100%; height: 100%; object-fit: cover; background: #000; }
-    #statusBanner {
+    #logBox {
       position: absolute; top: 10px; left: 10px; right: 10px;
-      background: rgba(255, 82, 82, 0.85); color: #fff; padding: 8px 12px;
-      border-radius: 6px; font-size: 12px; text-align: center; display: none; z-index: 10;
+      background: rgba(220, 38, 38, 0.9); color: #fff; padding: 10px;
+      border-radius: 8px; font-size: 12px; z-index: 20; display: none;
     }
     .watermark {
       position: absolute; bottom: 12px; left: 12px; right: 12px;
-      background: rgba(0, 0, 0, 0.65); padding: 10px 12px; border-radius: 8px;
+      background: rgba(0, 0, 0, 0.7); padding: 10px 12px; border-radius: 8px;
       font-size: 12px; line-height: 1.4; border-left: 4px solid #00e676; z-index: 5;
     }
     .controls { padding: 14px; display: flex; gap: 10px; width: 100%; max-width: 480px; justify-content: center; flex-wrap: wrap; }
     button {
       padding: 12px 18px; border: none; border-radius: 25px; font-size: 14px; font-weight: bold; cursor: pointer;
     }
-    #captureBtn { background: #00e676; color: #000; flex: 1; min-width: 140px; }
-    #switchBtn, #retryBtn { background: #333; color: #fff; }
+    #captureBtn { background: #00e676; color: #000; flex: 1; min-width: 130px; }
+    #switchBtn, #retryBtn { background: #2979ff; color: #fff; }
     canvas { display: none; }
     #previewContainer { width: 100%; max-width: 480px; padding: 12px; text-align: center; display: none; }
     #previewImg { width: 100%; border-radius: 8px; margin-bottom: 10px; }
-    #downloadLink { display: inline-block; background: #2979ff; color: #fff; padding: 10px 20px; border-radius: 20px; text-decoration: none; font-weight: bold; }
+    #downloadLink { display: inline-block; background: #00e676; color: #000; padding: 10px 20px; border-radius: 20px; text-decoration: none; font-weight: bold; }
   </style>
 </head>
 <body>
   <div class="camera-box">
-    <div id="statusBanner"></div>
+    <div id="logBox"></div>
     <video id="video" autoplay playsinline muted></video>
-    <div class="watermark" id="watermark">
+    <div class="watermark">
       <div id="locTitle">Mencari lokasi GPS...</div>
       <div id="locAddress">Memuat alamat...</div>
       <div id="locCoords">Lat: - | Long: -</div>
@@ -44,9 +44,9 @@
   </div>
 
   <div class="controls">
-    <button id="retryBtn">Nyalakan Kamera</button>
-    <button id="switchBtn">Putar</button>
-    <button id="captureBtn">Ambil Foto</button>
+    <button type="button" id="retryBtn">Nyalakan Kamera</button>
+    <button type="button" id="switchBtn">Putar</button>
+    <button type="button" id="captureBtn">Ambil Foto</button>
   </div>
 
   <div id="previewContainer">
@@ -63,7 +63,7 @@
     const captureBtn = document.getElementById('captureBtn');
     const switchBtn = document.getElementById('switchBtn');
     const retryBtn = document.getElementById('retryBtn');
-    const statusBanner = document.getElementById('statusBanner');
+    const logBox = document.getElementById('logBox');
     const previewContainer = document.getElementById('previewContainer');
     const previewImg = document.getElementById('previewImg');
     const downloadLink = document.getElementById('downloadLink');
@@ -77,57 +77,51 @@
       time: ''
     };
 
-    function showStatus(msg) {
-      statusBanner.textContent = msg;
-      statusBanner.style.display = 'block';
+    function showError(text) {
+      logBox.textContent = text;
+      logBox.style.display = 'block';
     }
 
-    function hideStatus() {
-      statusBanner.style.display = 'none';
-    }
-
-    async function startCamera() {
-      hideStatus();
-      if (currentStream) {
-        currentStream.getTracks().forEach(track => track.stop());
-      }
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showStatus('Browser ini tidak mendukung akses kamera. Gunakan Google Chrome.');
-        return;
-      }
+    async function nyalakanKamera() {
+      retryBtn.textContent = 'Memuat...';
+      logBox.style.display = 'none';
 
       try {
-        currentStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode } },
-          audio: false
-        });
-      } catch (err1) {
+        if (currentStream) {
+          currentStream.getTracks().forEach(t => t.stop());
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Browser tidak mendukung kamera. Buka lewat Google Chrome.');
+        }
+
         try {
+          currentStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facingMode } },
+            audio: false
+          });
+        } catch (e) {
           currentStream = await navigator.mediaDevices.getUserMedia({
             video: true,
             audio: false
           });
-        } catch (err2) {
-          showStatus('Kamera diblokir/tidak tersedia: ' + err2.message);
-          return;
         }
-      }
 
-      video.srcObject = currentStream;
-      try {
+        video.srcObject = currentStream;
         await video.play();
-      } catch (playErr) {
-        showStatus('Ketuk tombol "Nyalakan Kamera" untuk memulai tampilan.');
+        retryBtn.textContent = 'Kamera Aktif';
+      } catch (err) {
+        retryBtn.textContent = 'Nyalakan Kamera';
+        showError('Error Kamera: ' + err.name + ' - ' + err.message);
       }
     }
 
-    retryBtn.addEventListener('click', startCamera);
+    retryBtn.onclick = nyalakanKamera;
 
-    switchBtn.addEventListener('click', () => {
+    switchBtn.onclick = function () {
       facingMode = facingMode === 'environment' ? 'user' : 'environment';
-      startCamera();
-    });
+      nyalakanKamera();
+    };
 
     function updateTime() {
       const now = new Date();
@@ -145,8 +139,8 @@
         document.getElementById('locCoords').textContent = gpsData.coords;
 
         try {
-          const apiBase = 'https://nominatim.' + 'openstreetmap.org/reverse';
-          const res = await fetch(${apiBase}?format=json&lat=${lat}&lon=${lon});
+          const urlApi = 'https://nominatim.' + 'openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon;
+          const res = await fetch(urlApi);
           const data = await res.json();
           const addr = data.address || {};
           gpsData.title = addr.village || addr.suburb || addr.town || addr.city || 'Lokasi Terkini';
@@ -157,13 +151,13 @@
           document.getElementById('locAddress').textContent = 'Gagal memuat nama jalan';
         }
       }, (err) => {
-        document.getElementById('locTitle').textContent = 'Izin GPS ditolak / tidak aktif';
+        document.getElementById('locTitle').textContent = 'Izin GPS ditolak / mati';
       }, { enableHighAccuracy: true });
     }
 
-    captureBtn.addEventListener('click', () => {
+    captureBtn.onclick = function () {
       if (!video.videoWidth) {
-        alert('Kamera belum siap. Ketuk "Nyalakan Kamera" terlebih dahulu.');
+        showError('Kamera belum menyala. Ketuk tombol biru "Nyalakan Kamera" dulu.');
         return;
       }
       canvas.width = video.videoWidth;
@@ -176,7 +170,7 @@
       const margin = 20;
       const yPos = canvas.height - boxHeight - margin;
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
       ctx.fillRect(margin, yPos, canvas.width - margin * 2, boxHeight);
       ctx.fillStyle = '#00e676';
       ctx.fillRect(margin, yPos, 8, boxHeight);
@@ -196,9 +190,9 @@
       previewImg.src = dataUrl;
       downloadLink.href = dataUrl;
       previewContainer.style.display = 'block';
-    });
+    };
 
-    startCamera();
+    nyalakanKamera();
   </script>
 </body>
 </html>
