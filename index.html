@@ -145,7 +145,8 @@
         document.getElementById('locCoords').textContent = gpsData.coords;
 
         try {
-          const res = await fetch(https://const res = await fetch('https://openstreetmap.org{lat}&lon=${lon}'):.org{lat}&lon=${lon});
+          const apiBase = 'https://nominatim.' + 'openstreetmap.org/reverse';
+          const res = await fetch(${apiBase}?format=json&lat=${lat}&lon=${lon});
           const data = await res.json();
           const addr = data.address || {};
           gpsData.title = addr.village || addr.suburb || addr.town || addr.city || 'Lokasi Terkini';
