@@ -2,57 +2,108 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GPS Map Camera</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kamera GPS</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-    body { background: #111; color: #fff; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
-    .camera-box { position: relative; width: 100%; max-width: 480px; aspect-ratio: 3/4; background: #000; overflow: hidden; }
-    video { width: 100%; height: 100%; object-fit: cover; background: #000; }
-    #logBox {
-      position: absolute; top: 10px; left: 10px; right: 10px;
-      background: rgba(220, 38, 38, 0.9); color: #fff; padding: 10px;
-      border-radius: 8px; font-size: 12px; z-index: 20; display: none;
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
     }
-    .watermark {
-      position: absolute; bottom: 12px; left: 12px; right: 12px;
-      background: rgba(0, 0, 0, 0.7); padding: 10px 12px; border-radius: 8px;
-      font-size: 12px; line-height: 1.4; border-left: 4px solid #00e676; z-index: 5;
+    body {
+      background-color: #000;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
     }
-    .controls { padding: 14px; display: flex; gap: 10px; width: 100%; max-width: 480px; justify-content: center; flex-wrap: wrap; }
+    .camera-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .mirror {
+      transform: scaleX(-1);
+    }
+    .gps-overlay {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      border-left: 4px solid #22c55e;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+    .controls {
+      background: #0a0a0a;
+      padding: 16px 12px 24px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+    }
     button {
-      padding: 12px 18px; border: none; border-radius: 25px; font-size: 14px; font-weight: bold; cursor: pointer;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      transition: opacity 0.2s;
     }
-    #captureBtn { background: #00e676; color: #000; flex: 1; min-width: 130px; }
-    #switchBtn, #retryBtn { background: #2979ff; color: #fff; }
-    canvas { display: none; }
-    #previewContainer { width: 100%; max-width: 480px; padding: 12px; text-align: center; display: none; }
-    #previewImg { width: 100%; border-radius: 8px; margin-bottom: 10px; }
-    #downloadLink { display: inline-block; background: #00e676; color: #000; padding: 10px 20px; border-radius: 20px; text-decoration: none; font-weight: bold; }
+    button:active {
+      opacity: 0.75;
+    }
+    #btnStart {
+      background-color: #1d4ed8;
+      flex: 1.2;
+    }
+    #btnFlip {
+      background-color: #1d4ed8;
+      flex: 0.8;
+    }
+    #btnCapture {
+      background-color: #16a34a;
+      flex: 1.2;
+    }
+    canvas {
+      display: none;
+    }
   </style>
 </head>
 <body>
-  <div class="camera-box">
-    <div id="logBox"></div>
+
+  <div class="camera-container">
     <video id="video" autoplay playsinline muted></video>
-    <div class="watermark">
-      <div id="locTitle">Mencari lokasi GPS...</div>
-      <div id="locAddress">Memuat alamat...</div>
-      <div id="locCoords">Lat: - | Long: -</div>
-      <div id="locTime">Waktu: -</div>
+    <div class="gps-overlay" id="gpsOverlay">
+      <div id="statusGps">Mencari lokasi GPS...</div>
+      <div id="alamatText">Memuat alamat...</div>
+      <div id="koordinatText">Lat: - | Long: -</div>
+      <div id="waktuText">Waktu: -</div>
     </div>
   </div>
 
   <div class="controls">
-    <button type="button" id="retryBtn">Nyalakan Kamera</button>
-    <button type="button" id="switchBtn">Putar</button>
-    <button type="button" id="captureBtn">Ambil Foto</button>
-  </div>
-
-  <div id="previewContainer">
-    <img id="previewImg" alt="Hasil Foto" />
-    <br />
-    <a id="downloadLink" download="GPS_Map_Camera.jpg">Simpan Foto</a>
+    <button id="btnStart">Nyalakan Kamera</button>
+    <button id="btnFlip">Putar</button>
+    <button id="btnCapture">Ambil Foto</button>
   </div>
 
   <canvas id="canvas"></canvas>
@@ -60,139 +111,195 @@
   <script>
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
-    const captureBtn = document.getElementById('captureBtn');
-    const switchBtn = document.getElementById('switchBtn');
-    const retryBtn = document.getElementById('retryBtn');
-    const logBox = document.getElementById('logBox');
-    const previewContainer = document.getElementById('previewContainer');
-    const previewImg = document.getElementById('previewImg');
-    const downloadLink = document.getElementById('downloadLink');
+    const btnStart = document.getElementById('btnStart');
+    const btnFlip = document.getElementById('btnFlip');
+    const btnCapture = document.getElementById('btnCapture');
 
-    let facingMode = 'environment';
+    const statusGps = document.getElementById('statusGps');
+    const alamatText = document.getElementById('alamatText');
+    const koordinatText = document.getElementById('koordinatText');
+    const waktuText = document.getElementById('waktuText');
+
     let currentStream = null;
-    let gpsData = {
-      title: 'Lokasi tidak terdeteksi',
-      address: 'Pastikan izin lokasi aktif',
-      coords: 'Lat: - | Long: -',
-      time: ''
-    };
+    let useFrontCamera = false;
+    let currentLat = null;
+    let currentLon = null;
+    let currentAddress = "Alamat tidak tersedia";
 
-    function showError(text) {
-      logBox.textContent = text;
-      logBox.style.display = 'block';
+    // 1. Update Waktu Real-time
+    function updateWaktu() {
+      const now = new Date();
+      const formatted = now.toLocaleString('id-ID', {
+        dateStyle: 'medium',
+        timeStyle: 'medium'
+      });
+      waktuText.textContent = Waktu: ${formatted};
+      return formatted;
     }
+    setInterval(updateWaktu, 1000);
+    updateWaktu();
 
-    async function nyalakanKamera() {
-      retryBtn.textContent = 'Memuat...';
-      logBox.style.display = 'none';
+    // 2. Fungsi Menyalakan Kamera
+    async function startCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
+
+      const constraints = {
+        audio: false,
+        video: {
+          facingMode: useFrontCamera ? "user" : "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      };
 
       try {
-        if (currentStream) {
-          currentStream.getTracks().forEach(t => t.stop());
-        }
-
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          throw new Error('Browser tidak mendukung kamera. Buka lewat Google Chrome.');
-        }
-
-        try {
-          currentStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: facingMode } },
-            audio: false
-          });
-        } catch (e) {
-          currentStream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: false
-          });
-        }
-
+        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
         video.srcObject = currentStream;
+
+        if (useFrontCamera) {
+          video.classList.add('mirror');
+        } else {
+          video.classList.remove('mirror');
+        }
+
         await video.play();
-        retryBtn.textContent = 'Kamera Aktif';
+        btnStart.textContent = "Kamera Aktif";
       } catch (err) {
-        retryBtn.textContent = 'Nyalakan Kamera';
-        showError('Error Kamera: ' + err.name + ' - ' + err.message);
+        console.error("Error kamera:", err);
+        // Fallback jika kamera belakang/depan spesifik gagal
+        try {
+          currentStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          video.srcObject = currentStream;
+          await video.play();
+          btnStart.textContent = "Kamera Aktif";
+        } catch (fallbackErr) {
+          alert("Gagal membuka kamera: " + fallbackErr.message + "\nPastikan izin kamera diaktifkan di browser.");
+        }
       }
     }
 
-    retryBtn.onclick = nyalakanKamera;
-
-    switchBtn.onclick = function () {
-      facingMode = facingMode === 'environment' ? 'user' : 'environment';
-      nyalakanKamera();
-    };
-
-    function updateTime() {
-      const now = new Date();
-      gpsData.time = now.toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'medium' });
-      document.getElementById('locTime').textContent = gpsData.time;
-    }
-    setInterval(updateTime, 1000);
-    updateTime();
-
-    if ('geolocation' in navigator) {
-      navigator.geolocation.watchPosition(async (pos) => {
-        const lat = pos.coords.latitude.toFixed(6);
-        const lon = pos.coords.longitude.toFixed(6);
-        gpsData.coords = Lat: ${lat} | Long: ${lon};
-        document.getElementById('locCoords').textContent = gpsData.coords;
-
-        try {
-          const urlApi = 'https://nominatim.' + 'openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon;
-          const res = await fetch(urlApi);
-          const data = await res.json();
-          const addr = data.address || {};
-          gpsData.title = addr.village || addr.suburb || addr.town || addr.city || 'Lokasi Terkini';
-          gpsData.address = data.display_name || 'Alamat tidak tersedia';
-          document.getElementById('locTitle').textContent = gpsData.title;
-          document.getElementById('locAddress').textContent = gpsData.address;
-        } catch (e) {
-          document.getElementById('locAddress').textContent = 'Gagal memuat nama jalan';
+    // 3. Fungsi Mengambil Alamat dari Koordinat
+    async function fetchAddress(lat, lon) {
+      try {
+        const res = await fetch(https://openstreetmap.org{lat}&lon=${lon}&zoom=18&addressdetails=1, {
+          headers: { 'Accept-Language': 'id' }
+        });
+        const data = await res.json();
+        if (data && data.display_name) {
+          currentAddress = data.display_name;
+          alamatText.textContent = currentAddress;
+        } else {
+          alamatText.textContent = "Alamat tidak ditemukan";
         }
-      }, (err) => {
-        document.getElementById('locTitle').textContent = 'Izin GPS ditolak / mati';
-      }, { enableHighAccuracy: true });
+      } catch (e) {
+        alamatText.textContent = "Gagal memuat nama alamat (cek internet)";
+      }
     }
 
-    captureBtn.onclick = function () {
-      if (!video.videoWidth) {
-        showError('Kamera belum menyala. Ketuk tombol biru "Nyalakan Kamera" dulu.');
+    // 4. Fungsi Melacak GPS
+    function startGPS() {
+      if (!("geolocation" in navigator)) {
+        statusGps.textContent = "Browser tidak mendukung GPS";
         return;
       }
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          currentLat = pos.coords.latitude.toFixed(6);
+          currentLon = pos.coords.longitude.toFixed(6);
+          const akurasi = Math.round(pos.coords.accuracy);
+
+          statusGps.textContent = GPS Terkunci (Akurasi: ±${akurasi}m);
+          koordinatText.textContent = Lat: ${currentLat} | Long: ${currentLon};
+          fetchAddress(currentLat, currentLon);
+        },
+        (err) => {
+          console.warn("Error GPS:", err);
+          if (err.code === 1) {
+            statusGps.textContent = "Izin lokasi ditolak browser";
+          } else if (err.code === 2) {
+            statusGps.textContent = "Sinyal GPS tidak tersedia";
+          } else if (err.code === 3) {
+            statusGps.textContent = "Waktu pencarian GPS habis, mencoba ulang...";
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 5000
+        }
+      );
+    }
+
+    // 5. Fungsi Ambil Foto + Watermark GPS
+    function capturePhoto() {
+      if (!currentStream) {
+        alert("Nyalakan kamera terlebih dahulu!");
+        return;
+      }
+
+      const width = video.videoWidth;
+      const height = video.videoHeight;
+      canvas.width = width;
+      canvas.height = height;
+
       const ctx = canvas.getContext('2d');
 
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      // Gambar video ke canvas (balikkan jika kamera depan)
+      if (useFrontCamera) {
+        ctx.translate(width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, width, height);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-      const boxHeight = Math.max(130, canvas.height * 0.18);
-      const margin = 20;
-      const yPos = canvas.height - boxHeight - margin;
+      // Gambar kotak background watermark
+      const boxHeight = 130;
+      const padding = 20;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+      ctx.fillRect(padding, height - boxHeight - padding, width - padding * 2, boxHeight);
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-      ctx.fillRect(margin, yPos, canvas.width - margin * 2, boxHeight);
-      ctx.fillStyle = '#00e676';
-      ctx.fillRect(margin, yPos, 8, boxHeight);
+      // Garis hijau di kiri
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(padding, height - boxHeight - padding, 8, boxHeight);
 
-      ctx.fillStyle = '#ffffff';
-      const fontSize = Math.max(16, Math.round(canvas.width * 0.028));
-      ctx.font = bold ${fontSize + 2}px sans-serif;
-      ctx.fillText(gpsData.title, margin + 20, yPos + fontSize + 12);
+      // Tulis teks GPS ke foto
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 22px sans-serif";
+      const textX = padding + 22;
+      let textY = height - boxHeight - padding + 32;
 
-      ctx.font = ${fontSize - 2}px sans-serif;
-      const shortAddr = gpsData.address.length > 65 ? gpsData.address.substring(0, 65) + '...' : gpsData.address;
-      ctx.fillText(shortAddr, margin + 20, yPos + (fontSize + 10) * 2);
-      ctx.fillText(gpsData.coords, margin + 20, yPos + (fontSize + 10) * 3);
-      ctx.fillText(gpsData.time, margin + 20, yPos + (fontSize + 10) * 4);
+      const shortAddress = currentAddress.length > 65 ? currentAddress.substring(0, 65) + "..." : currentAddress;
+      ctx.fillText(shortAddress, textX, textY);
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-      previewImg.src = dataUrl;
-      downloadLink.href = dataUrl;
-      previewContainer.style.display = 'block';
-    };
+      ctx.font = "20px sans-serif";
+      textY += 34;
+      ctx.fillText(Lat: ${currentLat || '-'} | Long: ${currentLon || '-'}, textX, textY);
 
-    nyalakanKamera();
+      textY += 34;
+      ctx.fillText(updateWaktu(), textX, textY);
+
+      // Unduh gambar
+      const link = document.createElement('a');
+      link.download = Foto_GPS_${Date.now()}.jpg;
+      link.href = canvas.toDataURL('image/jpeg', 0.92);
+      link.click();
+    }
+
+    // Event Listener Tombol
+    btnStart.addEventListener('click', startCamera);
+
+    btnFlip.addEventListener('click', () => {
+      useFrontCamera = !useFrontCamera;
+      startCamera();
+    });
+
+    btnCapture.addEventListener('click', capturePhoto);
+
+    // Jalankan GPS otomatis saat halaman dibuka
+    startGPS();
   </script>
 </body>
 </html>
